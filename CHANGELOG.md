@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.10]
+
+### Changed
+
+- Updated Flyfish core, web-full, RTF capability, and specialist renderers from 3.2.2 to 3.4.0 (updating bundled `@flyfish-dev/cad-viewer` from 0.8.3 to 0.8.4).
+- Updated the bundled CAD runtime path to `wasm/cad/0.8.4/` and the binary-PPT asset paths to Flyfish 3.4.0's `vendor/ppt/dist/` layout.
+
+### Fixed
+
+- Fixed garbled CJK text in DXF previews when R2007+ files declare a legacy `$DWGCODEPAGE` header while storing UTF-8 text.
+- Fixed the missing DXF layer table and ignored layer visibility for turned-off layers.
+
 ## [0.5.9] - 2026-10-20
 
 ### Changed

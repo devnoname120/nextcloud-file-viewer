@@ -257,14 +257,8 @@
         cjkFontFallbackPath: resolveAssetUrl('vendor/pdf/fonts/'),
       },
       presentation: {
-        pptModuleUrl: resolveAssetUrl('vendor/ppt/index.mjs'),
-        pptWasmUrl: resolveAssetUrl('vendor/ppt/ppt-native.wasm'),
-        pptFontUrl: resolveAssetUrl('vendor/ppt/ppt-font-cjk.otf'),
-        // The opaque sandbox keeps parser code away from Nextcloud, but
-        // Chromium does not expose Web Crypto to a blob:null Worker. The PPT
-        // runtime needs SHA-256 to verify its WASM and font, so select its
-        // supported asynchronous direct path instead of failing a Worker first.
-        pptWorker: false,
+        pptModuleUrl: resolveAssetUrl('vendor/ppt/dist/pptjs.mjs'),
+        pptWorkerUrl: resolveAssetUrl('vendor/ppt/dist/pptjs.worker.js'),
         workerUrl: resolveAssetUrl('vendor/pptx/pptx.worker.js'),
         workerType: 'module',
       },
@@ -282,9 +276,9 @@
         wasmUrl: resolveAssetUrl('vendor/wordperfect/libwpd.wasm'),
       },
       cad: {
-        wasmPath: resolveAssetUrl('wasm/cad/0.8.3/'),
-        workerUrl: resolveAssetUrl('wasm/cad/0.8.3/dwg-worker.js'),
-        dwfWasmUrl: resolveAssetUrl('wasm/cad/0.8.3/dwfv-render.wasm'),
+        wasmPath: resolveAssetUrl('wasm/cad/0.8.4/'),
+        workerUrl: resolveAssetUrl('wasm/cad/0.8.4/dwg-worker.js'),
+        dwfWasmUrl: resolveAssetUrl('wasm/cad/0.8.4/dwfv-render.wasm'),
       },
       model: {
         workerUrl: resolveAssetUrl('wasm/model/occt-worker.js'),
@@ -510,7 +504,7 @@
       return 'vendor/wordperfect/wordperfect.worker.js';
     }
     if (extension === 'dwg') {
-      return 'wasm/cad/0.8.3/dwg-worker.js';
+      return 'wasm/cad/0.8.4/dwg-worker.js';
     }
     if (MODEL_WORKER_EXTENSIONS.has(extension)) {
       return 'wasm/model/occt-worker.js';
@@ -635,7 +629,7 @@
           preparedUrl === resolveAssetUrl('vendor/pdf/pdf.worker.mjs')
           || preparedUrl === resolveAssetUrl('vendor/pptx/pptx.worker.js')
           || preparedUrl === resolveAssetUrl('vendor/xlsx/sheet.worker.js')
-          || preparedUrl === resolveAssetUrl('wasm/cad/0.8.3/dwg-worker.js')
+          || preparedUrl === resolveAssetUrl('wasm/cad/0.8.4/dwg-worker.js')
           || preparedUrl.startsWith(resolveAssetUrl('specialists/assets/'))
           || preparedUrl.startsWith(resolveAssetUrl('vendor/chm/'))
           || preparedUrl.startsWith(resolveAssetUrl('vendor/design/'))

@@ -14,9 +14,9 @@ const FLYFISH_PACKAGES = [
 ];
 const SPECIALIST_RENDERERS = ['binary', 'chm', 'design', 'dicom', 'rtf', 'signature'];
 const REQUIRED_RUNTIME_ASSETS = [
-  'wasm/cad/0.8.3/dwg-worker.js',
-  'wasm/cad/0.8.3/libredwg-web.wasm',
-  'wasm/cad/0.8.3/dwfv-render.wasm',
+  'wasm/cad/0.8.4/dwg-worker.js',
+  'wasm/cad/0.8.4/libredwg-web.wasm',
+  'wasm/cad/0.8.4/dwfv-render.wasm',
   'specialists/assets/decode-worker.js',
 ];
 

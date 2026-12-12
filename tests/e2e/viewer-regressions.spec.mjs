@@ -97,7 +97,7 @@ test('PowerPoint opened inside an archive renders using an opaque sandbox-local 
 
   for (const workerPath of [
     'wasm/model/occt-worker.js',
-    'wasm/cad/0.8.3/dwg-worker.js',
+    'wasm/cad/0.8.4/dwg-worker.js',
     'vendor/iwork/iwork.worker.js',
     'vendor/hangul/hangul.worker.js',
     'vendor/wordperfect/wordperfect.worker.js',

@@ -73,9 +73,9 @@ async function createDependencyFixture(overrides = {}) {
     );
   }
   for (const asset of [
-    'wasm/cad/0.8.3/dwg-worker.js',
-    'wasm/cad/0.8.3/libredwg-web.wasm',
-    'wasm/cad/0.8.3/dwfv-render.wasm',
+    'wasm/cad/0.8.4/dwg-worker.js',
+    'wasm/cad/0.8.4/libredwg-web.wasm',
+    'wasm/cad/0.8.4/dwfv-render.wasm',
     'specialists/assets/decode-worker.js',
   ]) {
     const assetPath = join(rootDir, 'viewer/file-viewer', asset);
@@ -177,7 +177,7 @@ test('copied asset verification rejects a missing specialist renderer entry', as
   }
 });
 
-for (const asset of ['wasm/cad/0.8.3/dwg-worker.js', 'specialists/assets/decode-worker.js']) {
+for (const asset of ['wasm/cad/0.8.4/dwg-worker.js', 'specialists/assets/decode-worker.js']) {
   test(`copied asset verification rejects a missing ${asset}`, async () => {
     const rootDir = await createDependencyFixture();
     try {
