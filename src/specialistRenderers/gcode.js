@@ -15,6 +15,9 @@ const TOOL_COLORS = Object.freeze([
 ]);
 
 const RAPID_COLOR = 'rgba(148, 163, 184, 0.42)';
+const ISO_ANGLE = Math.PI / 6;
+const ISO_COS = Math.cos(ISO_ANGLE);
+const ISO_SIN = Math.sin(ISO_ANGLE);
 
 const GCODE_EXTENSIONS = Object.freeze(['gcode', 'nc', 'ngc', 'tap', 'cnc', 'gco', 'ncl']);
 
@@ -123,6 +126,36 @@ function toolColor(tool, tools) {
   return TOOL_COLORS[index % TOOL_COLORS.length];
 }
 
+function projectPoint(viewport, x, y, z) {
+  if (viewport.view !== 'iso') {
+    return { x, y };
+  }
+  return {
+    x: (x - y) * ISO_COS,
+    y: (x + y) * ISO_SIN + (Number.isFinite(z) ? z : 0),
+  };
+}
+
+function viewBounds(viewport) {
+  const { result } = viewport;
+  if (viewport.view !== 'iso') {
+    return result.bounds;
+  }
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const segment of result.segments) {
+    const first = projectPoint(viewport, segment.x1, segment.y1, segment.z);
+    const second = projectPoint(viewport, segment.x2, segment.y2, segment.z);
+    minX = Math.min(minX, first.x, second.x);
+    minY = Math.min(minY, first.y, second.y);
+    maxX = Math.max(maxX, first.x, second.x);
+    maxY = Math.max(maxY, first.y, second.y);
+  }
+  return { minX, minY, maxX, maxY };
+}
+
 function draw(viewport) {
   const { canvas, ctx, scale, tx, ty, result, showRapids, hover } = viewport;
   const width = canvas.clientWidth;
@@ -162,8 +195,10 @@ function draw(viewport) {
     for (let i = 0; i < segments.length; i += 1) {
       const segment = segments[i];
       if (!segment.rapid) continue;
-      ctx.moveTo(segment.x1, segment.y1);
-      ctx.lineTo(segment.x2, segment.y2);
+      const first = projectPoint(viewport, segment.x1, segment.y1, segment.z);
+      const second = projectPoint(viewport, segment.x2, segment.y2, segment.z);
+      ctx.moveTo(first.x, first.y);
+      ctx.lineTo(second.x, second.y);
       has = true;
     }
     if (has) ctx.stroke();
@@ -179,14 +214,16 @@ function draw(viewport) {
     for (let i = 0; i < segments.length; i += 1) {
       const segment = segments[i];
       if (segment.rapid || segment.tool !== tool) continue;
-      ctx.moveTo(segment.x1, segment.y1);
-      ctx.lineTo(segment.x2, segment.y2);
+      const first = projectPoint(viewport, segment.x1, segment.y1, segment.z);
+      const second = projectPoint(viewport, segment.x2, segment.y2, segment.z);
+      ctx.moveTo(first.x, first.y);
+      ctx.lineTo(second.x, second.y);
       has = true;
     }
     if (has) ctx.stroke();
   }
 
-  if (hover && hover.inside) {
+  if (hover && hover.inside && viewport.view !== 'iso') {
     ctx.strokeStyle = 'rgba(230, 237, 245, 0.5)';
     ctx.lineWidth = 1 * lineScale;
     ctx.beginPath();
@@ -204,7 +241,7 @@ function fitView(viewport) {
   const { result, canvas } = viewport;
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
-  const { minX, maxX, minY, maxY } = result.bounds;
+  const { minX, maxX, minY, maxY } = viewBounds(viewport);
   const spanX = Math.max(maxX - minX, 1);
   const spanY = Math.max(maxY - minY, 1);
   const scale = Math.min((width * 0.9) / spanX, (height * 0.9) / spanY);
@@ -232,6 +269,10 @@ function attachInteraction(viewport, stage, readout) {
   };
 
   const updateReadout = (event) => {
+    if (viewport.view === 'iso') {
+      readout.textContent = '3D isometric';
+      return;
+    }
     const point = toWorld(event.clientX, event.clientY);
     readout.textContent = `X ${point.x.toFixed(2)}  Y ${point.y.toFixed(2)} mm`;
   };
@@ -331,8 +372,12 @@ export async function renderGcode(buffer, target, type, context = {}) {
   const fitButton = document.createElement('button');
   fitButton.type = 'button';
   fitButton.textContent = 'Fit';
+  const viewButton = document.createElement('button');
+  viewButton.type = 'button';
+  viewButton.textContent = '3D';
+  viewButton.setAttribute('aria-pressed', 'false');
 
-  actions.append(fitButton, rapidsButton);
+  actions.append(fitButton, viewButton, rapidsButton);
   head.append(title, meta, actions);
 
   const main = document.createElement('div');
@@ -364,6 +409,7 @@ export async function renderGcode(buffer, target, type, context = {}) {
     ty: 0,
     dpr: 1,
     showRapids: true,
+    view: 'top',
     hover: null,
   };
 
@@ -457,6 +503,13 @@ export async function renderGcode(buffer, target, type, context = {}) {
     detach.value = attachInteraction(viewport, canvas, readout);
 
     fitButton.addEventListener('click', () => fitView(viewport));
+    viewButton.addEventListener('click', () => {
+      viewport.view = viewport.view === 'iso' ? 'top' : 'iso';
+      viewButton.textContent = viewport.view === 'iso' ? 'Top' : '3D';
+      viewButton.setAttribute('aria-pressed', String(viewport.view === 'iso'));
+      readout.textContent = viewport.view === 'iso' ? '3D isometric' : '';
+      fitView(viewport);
+    });
     rapidsButton.addEventListener('click', () => {
       viewport.showRapids = !viewport.showRapids;
       rapidsButton.setAttribute('aria-pressed', String(viewport.showRapids));
