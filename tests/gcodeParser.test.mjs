@@ -132,3 +132,27 @@ test('counts Z layers for 3D-printer style programs', () => {
   assert.equal(result.stats.layers, 2);
   assert.ok(result.segments.every(segment => Number.isFinite(segment.z)));
 });
+
+test('ignores axis words on M-code parameter lines', () => {
+  const result = parseGcode([
+    'G21',
+    'G1 X10 Y10 F100',
+    'M201 X4000 Y4000 Z400 E5000',
+    'G1 X20 Y20',
+  ].join('\n'));
+  assert.equal(result.bounds.maxX, 20);
+  assert.equal(result.bounds.maxY, 20);
+  assert.equal(result.segments.length, 2);
+});
+
+test('does not treat M-code T parameters as tool changes', () => {
+  const result = parseGcode([
+    'G21',
+    'G1 X10 Y10',
+    'M204 T1250',
+    'G1 X20 Y20',
+    'M104 T4000',
+    'G1 X30 Y30',
+  ].join('\n'));
+  assert.deepEqual(result.tools, [0]);
+});

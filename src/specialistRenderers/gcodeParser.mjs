@@ -210,6 +210,9 @@ export function parseGcode(text, options = {}) {
     if (words.length === 0) continue;
 
     let lineMotion = null;
+    let lineHasM = false;
+    let lineHasToolChange = false;
+    let lineTool = null;
     let isHome = false;
     let isSetPosition = false;
     const values = new Map();
@@ -232,16 +235,14 @@ export function parseGcode(text, options = {}) {
         else if (isClose(value, 28)) isHome = true;
         else if (isClose(value, 92)) isSetPosition = true;
       } else if (letter === 'M') {
+        lineHasM = true;
         if (isClose(value, 3) || isClose(value, 4)) spindle = true;
         else if (isClose(value, 5)) spindle = false;
         else if (isClose(value, 6)) {
-          if (pendingTool !== null) tool = pendingTool;
-          tools.add(tool);
+          lineHasToolChange = true;
         }
       } else if (letter === 'T') {
-        pendingTool = Math.round(value);
-        tool = pendingTool;
-        tools.add(tool);
+        lineTool = Math.round(value);
       } else if (letter === 'F') {
         feed = value * scale;
       } else if (COORD_LETTERS.has(letter)) {
@@ -250,6 +251,26 @@ export function parseGcode(text, options = {}) {
     }
 
     if (lineMotion !== null) motion = lineMotion;
+
+    // T on an M-code line is usually a parameter (M204 T1250 = acceleration,
+    // M104 T0 = heater), not a tool change. Only standalone T words or M6
+    // lines change the active tool.
+    if (lineTool !== null && (!lineHasM || lineHasToolChange)) {
+      pendingTool = lineTool;
+      tool = lineTool;
+      tools.add(tool);
+    }
+    if (lineHasToolChange) {
+      if (pendingTool !== null) tool = pendingTool;
+      tools.add(tool);
+    }
+
+    // M-codes often carry axis letters as parameters, not motion:
+    // M201 X4000 Y4000 Z400 (max acceleration), M203 (max feed), M92 (steps).
+    // A modal G1 must not turn those into a machine move.
+    if (lineHasM && lineMotion === null && !isSetPosition && !isHome) {
+      continue;
+    }
 
     if (isSetPosition) {
       if (values.has('X')) x = values.get('X') * scale;
