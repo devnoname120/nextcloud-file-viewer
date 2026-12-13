@@ -156,3 +156,14 @@ test('does not treat M-code T parameters as tool changes', () => {
   ].join('\n'));
   assert.deepEqual(result.tools, [0]);
 });
+
+test('counts a flat program at Z0 as one layer', () => {
+  const result = parseGcode([
+    'G21',
+    'G90',
+    'G1 X10 Y0 Z0',
+    'G1 X20 Y0 Z0',
+  ].join('\n'));
+  assert.equal(result.layers, 1);
+  assert.equal(result.segments[0].layer, 0);
+});

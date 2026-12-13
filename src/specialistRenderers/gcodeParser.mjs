@@ -96,7 +96,7 @@ export function parseGcode(text, options = {}) {
   let spindle = false;
   let feed = 0;
   let layer = -1;
-  let lastCutZ = 0;
+  let lastCutZ = null;
 
   let lineCount = 0;
   let moveCount = 0;
@@ -129,7 +129,7 @@ export function parseGcode(text, options = {}) {
     }
 
     const isCut = !rapid;
-    if (isCut && !isClose(z2, lastCutZ, 1e-6)) {
+    if (isCut && (lastCutZ === null || !isClose(z2, lastCutZ, 1e-6))) {
       lastCutZ = z2;
       layer += 1;
       layers.add(layer);
