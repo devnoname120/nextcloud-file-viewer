@@ -7,8 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.5.10]
-
 ### Changed
 
 - Updated Flyfish core, web-full, RTF capability, and specialist renderers from 3.2.2 to 3.4.0 (updating bundled `@flyfish-dev/cad-viewer` from 0.8.3 to 0.8.4).
