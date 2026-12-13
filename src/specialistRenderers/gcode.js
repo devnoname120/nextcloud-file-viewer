@@ -70,6 +70,7 @@ function styleSheet() {
 }
 .ncgc button:hover { border-color: #3d4c60; }
 .ncgc button[aria-pressed="true"] { border-color: var(--ncgc-accent); background: #1b3350; }
+.ncgc-layers[hidden] { display: none; }
 .ncgc-layers {
   display: flex;
   align-items: center;
@@ -153,14 +154,14 @@ function projectPoint(viewport, x, y, z) {
 
 function viewBounds(viewport) {
   const { result } = viewport;
-  if (viewport.view !== 'iso' && viewport.layerFilter === null) {
-    return result.bounds;
-  }
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
   for (const segment of visibleSegments(viewport)) {
+    // Travel moves often go to the machine origin or a purge position; do
+    // not let them shrink the actual part in the initial fit.
+    if (segment.rapid) continue;
     const first = projectPoint(viewport, segment.x1, segment.y1, segment.z);
     const second = projectPoint(viewport, segment.x2, segment.y2, segment.z);
     minX = Math.min(minX, first.x, second.x);
@@ -168,15 +169,63 @@ function viewBounds(viewport) {
     maxX = Math.max(maxX, first.x, second.x);
     maxY = Math.max(maxY, first.y, second.y);
   }
+  if (!Number.isFinite(minX) || !Number.isFinite(minY)) {
+    return result.bounds;
+  }
   return { minX, minY, maxX, maxY };
 }
 
 function visibleSegments(viewport) {
   const filter = viewport.layerFilter;
-  if (filter === null) {
-    return viewport.result.segments;
+  if (!viewport.visibleCache || viewport.visibleCache.filter !== filter) {
+    viewport.visibleCache = {
+      filter,
+      segments: filter === null
+        ? viewport.result.segments
+        : viewport.result.segments.filter(segment => segment.layer === filter),
+    };
   }
-  return viewport.result.segments.filter(segment => segment.layer === filter);
+  return viewport.visibleCache.segments;
+}
+
+function cutZRange(viewport) {
+  const filter = viewport.layerFilter;
+  if (!viewport.zCache || viewport.zCache.filter !== filter) {
+    let min = Infinity;
+    let max = -Infinity;
+    for (const segment of visibleSegments(viewport)) {
+      if (segment.rapid) continue;
+      if (segment.z < min) min = segment.z;
+      if (segment.z > max) max = segment.z;
+    }
+    if (!Number.isFinite(min) || !Number.isFinite(max)) {
+      min = viewport.result.bounds.minZ;
+      max = viewport.result.bounds.maxZ;
+    }
+    viewport.zCache = { filter, min, max };
+  }
+  return viewport.zCache;
+}
+
+function isoBuckets(viewport) {
+  const filter = viewport.layerFilter;
+  if (!viewport.isoCache || viewport.isoCache.filter !== filter) {
+    const { min, max } = cutZRange(viewport);
+    const span = Math.max(max - min, 1e-6);
+    const buckets = new Map();
+    for (const segment of visibleSegments(viewport)) {
+      if (segment.rapid) continue;
+      const bucket = Math.min(23, Math.max(0, Math.floor(((segment.z - min) / span) * 24)));
+      let list = buckets.get(bucket);
+      if (!list) {
+        list = [];
+        buckets.set(bucket, list);
+      }
+      list.push(segment);
+    }
+    viewport.isoCache = { filter, buckets, min, max, span };
+  }
+  return viewport.isoCache;
 }
 
 function zColor(z, minZ, maxZ, alpha = 0.55) {
@@ -235,7 +284,6 @@ function draw(viewport) {
   }
 
   if (viewport.view === 'iso') {
-    const { minZ, maxZ } = result.bounds;
     if (viewport.layerFilter !== null) {
       ctx.strokeStyle = '#ffb347';
       ctx.lineWidth = 1 * lineScale;
@@ -249,26 +297,16 @@ function draw(viewport) {
       }
       ctx.stroke();
     } else {
-      // Depth-shaded wireframe: draw Z buckets from bottom to top with a
-      // blue -> orange gradient and partial alpha, so overlapping layers read
+      // Depth-shaded wireframe: draw cached Z buckets from bottom to top with
+      // a blue -> orange gradient and partial alpha, so overlapping layers read
       // as volume instead of one flat silhouette.
-      const buckets = new Map();
-      const span = Math.max(maxZ - minZ, 1e-6);
-      for (const segment of segments) {
-        if (segment.rapid) continue;
-        const bucket = Math.min(23, Math.max(0, Math.floor(((segment.z - minZ) / span) * 24)));
-        let list = buckets.get(bucket);
-        if (!list) {
-          list = [];
-          buckets.set(bucket, list);
-        }
-        list.push(segment);
-      }
+      const cache = isoBuckets(viewport);
+      const { buckets, min, max, span } = cache;
       for (let bucket = 0; bucket < 24; bucket += 1) {
         const list = buckets.get(bucket);
         if (!list) continue;
         const t = (bucket + 0.5) / 24;
-        ctx.strokeStyle = zColor(minZ + span * t, minZ, maxZ, 0.5);
+        ctx.strokeStyle = zColor(min + span * t, min, max, 0.5);
         ctx.lineWidth = 0.9 * lineScale;
         ctx.beginPath();
         for (const segment of list) {
@@ -320,6 +358,10 @@ function fitView(viewport) {
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
   const { minX, maxX, minY, maxY } = viewBounds(viewport);
+  if (!Number.isFinite(minX) || !Number.isFinite(minY)
+    || !Number.isFinite(maxX) || !Number.isFinite(maxY)) {
+    return;
+  }
   const spanX = Math.max(maxX - minX, 1);
   const spanY = Math.max(maxY - minY, 1);
   const scale = Math.min((width * 0.9) / spanX, (height * 0.9) / spanY);
@@ -509,6 +551,9 @@ export async function renderGcode(buffer, target, type, context = {}) {
     showRapids: true,
     view: 'top',
     layerFilter: null,
+    visibleCache: null,
+    zCache: null,
+    isoCache: null,
     hover: null,
   };
 
@@ -526,8 +571,14 @@ export async function renderGcode(buffer, target, type, context = {}) {
     if (viewport.view === 'iso') {
       const item = document.createElement('span');
       item.className = 'ncgc-swatch';
-      item.innerHTML = '<i style="width:64px;background:linear-gradient(90deg,hsl(210 85% 62%),hsl(20 85% 62%))"></i>'
-        + `Z ${result.bounds.minZ.toFixed(1)}–${result.bounds.maxZ.toFixed(1)} mm`;
+      if (viewport.layerFilter !== null) {
+        item.innerHTML = '<i style="background:#ffb347"></i>layer';
+      } else {
+        const { min, max } = cutZRange(viewport);
+        item.innerHTML = '<i style="width:64px;background:linear-gradient(90deg,'
+          + 'hsl(210 85% 62%),hsl(162 85% 62%),hsl(115 85% 62%),hsl(67 85% 62%),hsl(20 85% 62%))"></i>'
+          + `Z ${min.toFixed(1)}–${max.toFixed(1)} mm`;
+      }
       legend.appendChild(item);
     } else {
       for (const tool of result.tools) {
@@ -550,7 +601,16 @@ export async function renderGcode(buffer, target, type, context = {}) {
     }
   };
 
-  const resize = () => {
+  const setView = (view) => {
+    viewport.view = view;
+    viewButton.textContent = '3D';
+    viewButton.setAttribute('aria-pressed', String(view === 'iso'));
+    viewButton.title = view === 'iso' ? 'Switch to top view' : 'Switch to 3D view';
+    readout.textContent = view === 'iso' ? '3D isometric' : '';
+    buildLegend();
+  };
+
+  const resize = (paint = true) => {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const width = Math.max(1, canvas.clientWidth);
     const height = Math.max(1, canvas.clientHeight);
@@ -563,7 +623,9 @@ export async function renderGcode(buffer, target, type, context = {}) {
       viewport.ty += (height - (viewport.lastHeight || height)) / 2;
       viewport.lastWidth = width;
       viewport.lastHeight = height;
-      draw(viewport);
+      if (paint) {
+        draw(viewport);
+      }
     }
   };
 
@@ -609,16 +671,15 @@ export async function renderGcode(buffer, target, type, context = {}) {
     meta.textContent = `${result.segments.length.toLocaleString('en-US')} segments · ${result.stats.arcs} arcs · ${(maxX - minX).toFixed(1)} × ${(maxY - minY).toFixed(1)} mm · ${result.layers} layers · parsed in ${elapsed.toFixed(0)} ms`;
     meta.title = `Z ${result.bounds.minZ.toFixed(2)}–${result.bounds.maxZ.toFixed(2)} mm · ${result.stats.lines.toLocaleString('en-US')} lines`;
 
-    buildLegend();
-
+    const bestLayer = Math.max(0, Math.floor((result.layers - 1) * 0.25));
     if (result.layers > 1) {
       layerBar.hidden = false;
       layerRange.max = String(result.layers - 1);
-      layerRange.value = '0';
+      layerRange.value = String(bestLayer);
       layerLabel.textContent = `All ${result.layers} layers`;
     }
 
-    const applyLayerFilter = () => {
+    const applyLayerFilter = (syncView = false) => {
       if (layerToggle.checked) {
         viewport.layerFilter = null;
         layerRange.disabled = true;
@@ -626,18 +687,30 @@ export async function renderGcode(buffer, target, type, context = {}) {
       } else {
         viewport.layerFilter = Number(layerRange.value);
         layerRange.disabled = false;
-        layerLabel.textContent = `Layer ${viewport.layerFilter + 1} / ${result.layers}`;
+        const z = result.segments.find(segment => segment.layer === viewport.layerFilter)?.z;
+        layerLabel.textContent = `Layer ${viewport.layerFilter + 1} / ${result.layers}`
+          + (Number.isFinite(z) ? ` · Z ${z.toFixed(2)} mm` : '');
       }
-      fitView(viewport);
+      if (syncView) {
+        setView(layerToggle.checked ? 'iso' : 'top');
+        fitView(viewport);
+      } else {
+        draw(viewport);
+      }
     };
-    layerToggle.addEventListener('change', applyLayerFilter);
+    layerToggle.addEventListener('change', () => applyLayerFilter(true));
     layerRange.addEventListener('input', () => {
       layerToggle.checked = false;
-      applyLayerFilter();
+      applyLayerFilter(false);
     });
 
+    // Multi-layer programs default to the 3D view; a single-layer file stays
+    // flat. Unchecking "All layers" switches to the top/single-layer view at
+    // a quarter-height layer, which is usually more informative than layer 0.
+    setView(result.layers > 1 ? 'iso' : 'top');
+
     overlay.remove();
-    resize();
+    resize(false);
     fitView(viewport);
     viewport.lastWidth = canvas.clientWidth;
     viewport.lastHeight = canvas.clientHeight;
@@ -645,11 +718,7 @@ export async function renderGcode(buffer, target, type, context = {}) {
 
     fitButton.addEventListener('click', () => fitView(viewport));
     viewButton.addEventListener('click', () => {
-      viewport.view = viewport.view === 'iso' ? 'top' : 'iso';
-      viewButton.textContent = viewport.view === 'iso' ? 'Top' : '3D';
-      viewButton.setAttribute('aria-pressed', String(viewport.view === 'iso'));
-      readout.textContent = viewport.view === 'iso' ? '3D isometric' : '';
-      buildLegend();
+      setView(viewport.view === 'iso' ? 'top' : 'iso');
       fitView(viewport);
     });
     rapidsButton.addEventListener('click', () => {
