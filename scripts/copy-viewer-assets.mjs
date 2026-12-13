@@ -24,3 +24,7 @@ const { stdout } = await promisify(execFile)(process.execPath, [
   targetDir,
 ]);
 process.stdout.write(stdout);
+
+// Gerber renderer ships the upstream tracespace browser bundle as a classic
+// script; it is not part of the Flyfish web-full dist.
+await cp(resolve(rootDir, 'vendor/gerber'), resolve(targetDir, 'vendor/gerber'), { recursive: true });

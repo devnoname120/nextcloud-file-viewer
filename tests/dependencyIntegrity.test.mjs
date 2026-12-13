@@ -17,7 +17,7 @@ const FLYFISH_PACKAGES = [
   '@file-viewer/renderer-dicom',
   '@file-viewer/renderer-signature',
 ];
-const SPECIALIST_RENDERERS = ['binary', 'chm', 'design', 'dicom', 'rtf', 'signature'];
+const SPECIALIST_RENDERERS = ['binary', 'chm', 'design', 'dicom', 'rtf', 'signature', 'gerber', 'gcode'];
 
 async function writeJson(path, value) {
   await mkdir(join(path, '..'), { recursive: true });
@@ -77,6 +77,8 @@ async function createDependencyFixture(overrides = {}) {
     'wasm/cad/0.8.4/libredwg-web.wasm',
     'wasm/cad/0.8.4/dwfv-render.wasm',
     'specialists/assets/decode-worker.js',
+    'vendor/gerber/gerber-to-svg.min.js',
+    'vendor/gerber/pcb-stackup.min.js',
   ]) {
     const assetPath = join(rootDir, 'viewer/file-viewer', asset);
     await mkdir(join(assetPath, '..'), { recursive: true });

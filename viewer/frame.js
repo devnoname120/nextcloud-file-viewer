@@ -72,6 +72,8 @@
     dicom: new Set(['dcm', 'dicom']),
     rtf: new Set(['rtf']),
     signature: new Set(['asc', 'asice', 'asics', 'cms', 'cmsc', 'ers', 'gpg', 'jws', 'p7b', 'p7c', 'p7m', 'p7s', 'pgp', 'pkcs7', 'sce', 'scs', 'sig', 'tsd', 'tsq', 'tsr', 'tst']),
+    gerber: new Set(['zip', 'gbr', 'ger', 'gtl', 'gbl', 'gts', 'gbs', 'gto', 'gbo', 'gtp', 'gbp', 'gm1', 'gm2', 'gml', 'gko', 'gk1', 'g1', 'g2', 'g3', 'g4', 'gl1', 'gl2', 'pho', 'art', 'cmp', 'sol', 'stc', 'sts', 'plc', 'pls', 'gta', 'gba', 'gdl', 'gdd', 'drl', 'xln', 'exc', 'ncd', 'drd']),
+    gcode: new Set(['gcode', 'nc', 'ngc', 'tap', 'cnc', 'gco', 'ncl']),
   };
   var SPECIALIST_RENDERER_MODULES = {
     chm: 'specialists/chm.mjs',
@@ -80,6 +82,8 @@
     dicom: 'specialists/dicom.mjs',
     rtf: 'specialists/rtf.mjs',
     signature: 'specialists/signature.mjs',
+    gerber: 'specialists/gerber.mjs',
+    gcode: 'specialists/gcode.mjs',
   };
   var SPECIALIST_WORKER_PATHS = {
     chm: [
@@ -226,7 +230,7 @@
     );
   }
 
-  function createViewerOptions(geo, specialistRenderer, specialistRendererMode) {
+  function createViewerOptions(geo, specialistRenderer, specialistRendererMode, pcbArchive) {
     var options = {
       theme: 'system',
       // The iframe is already the isolation boundary. Spreadsheet rendering
@@ -304,6 +308,19 @@
     if (specialistRenderer) {
       options.rendererMode = specialistRendererMode === 'replace' ? 'replace' : 'extend';
       options.renderers = [specialistRenderer];
+      // The Gerber plugin matches `*.zip` by filename so it can be selected
+      // for a board archive. All other zips stay on the built-in archive
+      // renderer; the plugin is still registered for nested previews.
+      options.selectRenderer = function (selectionContext) {
+        var source = selectionContext && selectionContext.source;
+        if (!source) {
+          return undefined;
+        }
+        if (String(source.extension || '').toLowerCase() !== 'zip') {
+          return undefined;
+        }
+        return pcbArchive ? 'gerber' : 'archive';
+      };
     }
 
     return options;
@@ -318,29 +335,32 @@
     return '';
   }
 
-  async function loadSpecialistRenderer(extension) {
-    var family = resolveSpecialistRendererFamily(extension);
-    if (!family) {
-      return null;
-    }
-
+  function loadSpecialistModule(family) {
     var existing = specialistRendererPromises.get(family);
     if (existing) {
       return existing;
     }
-
     var moduleUrl = resolveAssetUrl(SPECIALIST_RENDERER_MODULES[family]);
     var pending = import(moduleUrl).then(function (module) {
       if (!module || !module.default) {
         throw new Error('Specialist renderer module did not export a renderer: ' + family);
       }
-      return module.default;
+      return module;
     }).catch(function (reason) {
       specialistRendererPromises.delete(family);
       throw reason;
     });
     specialistRendererPromises.set(family, pending);
     return pending;
+  }
+
+  async function loadSpecialistRenderer(extension) {
+    var family = resolveSpecialistRendererFamily(extension);
+    if (!family) {
+      return null;
+    }
+    var module = await loadSpecialistModule(family);
+    return module.default;
   }
 
   function resolveFetchUrl(input) {
@@ -678,6 +698,67 @@
     });
   }
 
+  function isPcbZipFilename(filename) {
+    return /(gerber|gbr|pcb|jlc|pcbway|oshpark|easyeda)/i.test(String(filename || ''));
+  }
+
+  async function readZipEntryNames(file) {
+    if (!file || typeof file.slice !== 'function' || file.size < 22) {
+      return [];
+    }
+    var tailStart = Math.max(0, file.size - 65557);
+    var tail = await file.slice(tailStart).arrayBuffer();
+    var tailView = new DataView(tail);
+    var end = -1;
+    for (var offset = tail.byteLength - 22; offset >= 0; offset -= 1) {
+      if (tailView.getUint32(offset, true) === 0x06054b50) {
+        end = offset;
+        break;
+      }
+    }
+    if (end < 0) {
+      return [];
+    }
+    var count = tailView.getUint16(end + 10, true);
+    var centralSize = tailView.getUint32(end + 12, true);
+    var centralOffset = tailView.getUint32(end + 16, true);
+    if (count === 0 || centralSize === 0 || centralOffset + centralSize > file.size) {
+      return [];
+    }
+    var central = await file.slice(centralOffset, centralOffset + centralSize).arrayBuffer();
+    var view = new DataView(central);
+    var names = [];
+    var position = 0;
+    for (var index = 0; index < count; index += 1) {
+      if (position + 46 > central.byteLength) {
+        break;
+      }
+      if (view.getUint32(position, true) !== 0x02014b50) {
+        break;
+      }
+      var nameLength = view.getUint16(position + 28, true);
+      var extraLength = view.getUint16(position + 30, true);
+      var commentLength = view.getUint16(position + 32, true);
+      if (position + 46 + nameLength > central.byteLength) {
+        break;
+      }
+      var bytes = new Uint8Array(central, position + 46, nameLength);
+      names.push(new TextDecoder('utf-8', { fatal: false }).decode(bytes));
+      position += 46 + nameLength + extraLength + commentLength;
+    }
+    return names;
+  }
+
+  async function zipContainsGerber(file) {
+    var module = await loadSpecialistModule('gerber');
+    var predicate = module && module.isGerberOrDrillFilename;
+    if (typeof predicate !== 'function') {
+      return false;
+    }
+    var names = await readZipEntryNames(file);
+    return names.some(function (name) { return predicate(name); });
+  }
+
   async function loadMessage(data) {
     var currentLoad = ++loadSequence;
     if (!data.file) {
@@ -690,6 +771,15 @@
     var size = file.size;
     errorEl.dataset.visible = 'false';
     syncFrameMode(extension);
+
+    var pcbArchive = false;
+    if (extension === 'zip') {
+      try {
+        pcbArchive = isPcbZipFilename(filename) ? await zipContainsGerber(file) : false;
+      } catch (reason) {
+        pcbArchive = false;
+      }
+    }
     var specialistRenderer;
     try {
       var preparation = await Promise.all([
@@ -716,7 +806,8 @@
       options: createViewerOptions(
         data.geo,
         specialistRenderer,
-        extension === 'rtf' ? 'replace' : 'extend'
+        extension === 'rtf' ? 'replace' : 'extend',
+        pcbArchive
       ),
     };
   }

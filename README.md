@@ -47,6 +47,8 @@ matrix.
 | Binary inspection | `bin`, `hex`, `elf`, `exe`, `dll`, `class`, `macho` |
 | Email | `eml`, `msg`, `mbox` |
 | EDA | `olb`, `dra`, `gds`, `oas`, `oasis` |
+| Gerber / PCB fabrication | `gbr`, `ger`, `gtl`, `gbl`, `gts`, `gbs`, `gto`, `gbo`, `gtp`, `gbp`, `gm1`, `gml`, `gko`, `pho`, `art`, `cmp`, `sol`, `stc`, `sts`, `plc`, `pls`, `gta`, `gba`, `gdl`, `gdd`, `drl`, `xln`, `exc`, `ncd` |
+| G-code / CNC | `gcode`, `nc`, `ngc`, `tap`, `cnc`, `gco`, `ncl` |
 | CAD | `dwg`, `dxf`, `dwf`, `dwfx`, `xps` |
 | Geospatial data | `geojson`, `kml`, `gpx`, `shp` |
 | 3D models | `glb`, `gltf`, `obj`, `stl`, `ply`, `fbx`, `dae`, `3ds`, `3mf`, `amf`, `usd`, `usda`, `usdc`, `usdz`, `kmz`, `pcd`, `wrl`, `vrml`, `xyz`, `vtk`, `vtp`, `step`, `stp`, `iges`, `igs`, `ifc`, `3dm` |

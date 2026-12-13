@@ -30,6 +30,8 @@ export default defineConfig({
         dicom: path.resolve(appRoot, 'src/specialistRenderers/dicom.js'),
         rtf: path.resolve(appRoot, 'src/specialistRenderers/rtf.js'),
         signature: path.resolve(appRoot, 'src/specialistRenderers/signature.js'),
+        gerber: path.resolve(appRoot, 'src/specialistRenderers/gerber.js'),
+        gcode: path.resolve(appRoot, 'src/specialistRenderers/gcode.js'),
       },
       output: {
         entryFileNames: '[name].mjs',

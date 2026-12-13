@@ -12,12 +12,14 @@ const FLYFISH_PACKAGES = [
   '@file-viewer/renderer-dicom',
   '@file-viewer/renderer-signature',
 ];
-const SPECIALIST_RENDERERS = ['binary', 'chm', 'design', 'dicom', 'rtf', 'signature'];
+const SPECIALIST_RENDERERS = ['binary', 'chm', 'design', 'dicom', 'rtf', 'signature', 'gerber', 'gcode'];
 const REQUIRED_RUNTIME_ASSETS = [
   'wasm/cad/0.8.4/dwg-worker.js',
   'wasm/cad/0.8.4/libredwg-web.wasm',
   'wasm/cad/0.8.4/dwfv-render.wasm',
   'specialists/assets/decode-worker.js',
+  'vendor/gerber/gerber-to-svg.min.js',
+  'vendor/gerber/pcb-stackup.min.js',
 ];
 
 function packageLockKey(packageName) {

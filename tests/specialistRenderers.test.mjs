@@ -9,6 +9,8 @@ const EXPECTED_SPECIALISTS = Object.freeze({
   dicom: ['dcm', 'dicom'],
   rtf: ['rtf'],
   signature: ['p7m', 'p7s', 'p7c', 'p7b', 'pkcs7', 'cms', 'cmsc', 'tsd', 'tst', 'tsq', 'tsr', 'asics', 'scs', 'asice', 'sce', 'ers', 'asc', 'sig', 'pgp', 'gpg', 'jws'],
+  gerber: ['gbr', 'gtl', 'gbl', 'gts', 'gbs', 'gto', 'gbo', 'gta', 'gdl', 'gdd', 'drl', 'xln'],
+  gcode: ['gcode', 'nc', 'ngc', 'tap'],
 });
 
 test('frame lazily extends web-full for every specialist renderer family', async () => {

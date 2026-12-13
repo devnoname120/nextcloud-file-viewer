@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Gerber (RS-274X) and Excellon drill previews, plus G-code/CNC toolpath previews.
+- PCB zip stackups (top/bottom) and Gerber previews for entries inside ordinary zip archives.
+
 ### Changed
 
 - Updated Flyfish core, web-full, RTF capability, and specialist renderers from 3.2.2 to 3.4.0 (updating bundled `@flyfish-dev/cad-viewer` from 0.8.3 to 0.8.4).
