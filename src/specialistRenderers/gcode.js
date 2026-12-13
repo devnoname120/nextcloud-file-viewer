@@ -70,6 +70,21 @@ function styleSheet() {
 }
 .ncgc button:hover { border-color: #3d4c60; }
 .ncgc button[aria-pressed="true"] { border-color: var(--ncgc-accent); background: #1b3350; }
+.ncgc-layers {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--ncgc-line);
+  background: var(--ncgc-panel);
+  color: var(--ncgc-muted);
+  flex: none;
+}
+.ncgc-layers label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ncgc-layers input[type="checkbox"] { accent-color: var(--ncgc-accent); }
+.ncgc-layers input[type="range"] { flex: 1; min-width: 80px; max-width: 360px; accent-color: var(--ncgc-accent); }
+.ncgc-layers input[type="range"]:disabled { opacity: .35; }
+.ncgc-layer-label { min-width: 110px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ncgc-main { position: relative; flex: 1; min-height: 0; }
 .ncgc-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
 .ncgc-canvas.is-dragging { cursor: grabbing; }
@@ -138,14 +153,14 @@ function projectPoint(viewport, x, y, z) {
 
 function viewBounds(viewport) {
   const { result } = viewport;
-  if (viewport.view !== 'iso') {
+  if (viewport.view !== 'iso' && viewport.layerFilter === null) {
     return result.bounds;
   }
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
-  for (const segment of result.segments) {
+  for (const segment of visibleSegments(viewport)) {
     const first = projectPoint(viewport, segment.x1, segment.y1, segment.z);
     const second = projectPoint(viewport, segment.x2, segment.y2, segment.z);
     minX = Math.min(minX, first.x, second.x);
@@ -154,6 +169,21 @@ function viewBounds(viewport) {
     maxY = Math.max(maxY, first.y, second.y);
   }
   return { minX, minY, maxX, maxY };
+}
+
+function visibleSegments(viewport) {
+  const filter = viewport.layerFilter;
+  if (filter === null) {
+    return viewport.result.segments;
+  }
+  return viewport.result.segments.filter(segment => segment.layer === filter);
+}
+
+function zColor(z, minZ, maxZ, alpha = 0.55) {
+  const span = Math.max(maxZ - minZ, 1e-6);
+  const t = Math.min(1, Math.max(0, (z - minZ) / span));
+  const hue = 210 - 190 * t;
+  return `hsla(${hue.toFixed(0)}, 85%, 62%, ${alpha})`;
 }
 
 function draw(viewport) {
@@ -185,7 +215,7 @@ function draw(viewport) {
   ctx.lineTo(0, 8 * lineScale);
   ctx.stroke();
 
-  const segments = result.segments;
+  const segments = visibleSegments(viewport);
 
   if (showRapids) {
     ctx.strokeStyle = RAPID_COLOR;
@@ -204,23 +234,71 @@ function draw(viewport) {
     if (has) ctx.stroke();
   }
 
-  const tools = result.tools;
-  for (let t = 0; t < tools.length; t += 1) {
-    const tool = tools[t];
-    ctx.strokeStyle = toolColor(tool, tools);
-    ctx.lineWidth = 1.15 * lineScale;
-    ctx.beginPath();
-    let has = false;
-    for (let i = 0; i < segments.length; i += 1) {
-      const segment = segments[i];
-      if (segment.rapid || segment.tool !== tool) continue;
-      const first = projectPoint(viewport, segment.x1, segment.y1, segment.z);
-      const second = projectPoint(viewport, segment.x2, segment.y2, segment.z);
-      ctx.moveTo(first.x, first.y);
-      ctx.lineTo(second.x, second.y);
-      has = true;
+  if (viewport.view === 'iso') {
+    const { minZ, maxZ } = result.bounds;
+    if (viewport.layerFilter !== null) {
+      ctx.strokeStyle = '#ffb347';
+      ctx.lineWidth = 1 * lineScale;
+      ctx.beginPath();
+      for (const segment of segments) {
+        if (segment.rapid) continue;
+        const first = projectPoint(viewport, segment.x1, segment.y1, segment.z);
+        const second = projectPoint(viewport, segment.x2, segment.y2, segment.z);
+        ctx.moveTo(first.x, first.y);
+        ctx.lineTo(second.x, second.y);
+      }
+      ctx.stroke();
+    } else {
+      // Depth-shaded wireframe: draw Z buckets from bottom to top with a
+      // blue -> orange gradient and partial alpha, so overlapping layers read
+      // as volume instead of one flat silhouette.
+      const buckets = new Map();
+      const span = Math.max(maxZ - minZ, 1e-6);
+      for (const segment of segments) {
+        if (segment.rapid) continue;
+        const bucket = Math.min(23, Math.max(0, Math.floor(((segment.z - minZ) / span) * 24)));
+        let list = buckets.get(bucket);
+        if (!list) {
+          list = [];
+          buckets.set(bucket, list);
+        }
+        list.push(segment);
+      }
+      for (let bucket = 0; bucket < 24; bucket += 1) {
+        const list = buckets.get(bucket);
+        if (!list) continue;
+        const t = (bucket + 0.5) / 24;
+        ctx.strokeStyle = zColor(minZ + span * t, minZ, maxZ, 0.5);
+        ctx.lineWidth = 0.9 * lineScale;
+        ctx.beginPath();
+        for (const segment of list) {
+          const first = projectPoint(viewport, segment.x1, segment.y1, segment.z);
+          const second = projectPoint(viewport, segment.x2, segment.y2, segment.z);
+          ctx.moveTo(first.x, first.y);
+          ctx.lineTo(second.x, second.y);
+        }
+        ctx.stroke();
+      }
     }
-    if (has) ctx.stroke();
+  } else {
+    const tools = result.tools;
+    for (let t = 0; t < tools.length; t += 1) {
+      const tool = tools[t];
+      ctx.strokeStyle = toolColor(tool, tools);
+      ctx.lineWidth = 1.15 * lineScale;
+      ctx.beginPath();
+      let has = false;
+      for (let i = 0; i < segments.length; i += 1) {
+        const segment = segments[i];
+        if (segment.rapid || segment.tool !== tool) continue;
+        const first = projectPoint(viewport, segment.x1, segment.y1, segment.z);
+        const second = projectPoint(viewport, segment.x2, segment.y2, segment.z);
+        ctx.moveTo(first.x, first.y);
+        ctx.lineTo(second.x, second.y);
+        has = true;
+      }
+      if (has) ctx.stroke();
+    }
   }
 
   if (hover && hover.inside && viewport.view !== 'iso') {
@@ -380,6 +458,26 @@ export async function renderGcode(buffer, target, type, context = {}) {
   actions.append(fitButton, viewButton, rapidsButton);
   head.append(title, meta, actions);
 
+  const layerBar = document.createElement('div');
+  layerBar.className = 'ncgc-layers';
+  layerBar.hidden = true;
+  const layerToggleLabel = document.createElement('label');
+  const layerToggle = document.createElement('input');
+  layerToggle.type = 'checkbox';
+  layerToggle.checked = true;
+  layerToggleLabel.append(layerToggle, document.createTextNode('All layers'));
+  const layerRange = document.createElement('input');
+  layerRange.type = 'range';
+  layerRange.min = '0';
+  layerRange.max = '0';
+  layerRange.step = '1';
+  layerRange.value = '0';
+  layerRange.disabled = true;
+  const layerLabel = document.createElement('span');
+  layerLabel.className = 'ncgc-layer-label';
+  layerLabel.textContent = 'All layers';
+  layerBar.append(layerToggleLabel, layerRange, layerLabel);
+
   const main = document.createElement('div');
   main.className = 'ncgc-main';
   const canvas = document.createElement('canvas');
@@ -393,7 +491,7 @@ export async function renderGcode(buffer, target, type, context = {}) {
   overlay.textContent = 'Parsing G-code…';
   main.append(canvas, readout, legend, overlay);
 
-  root.append(head, main);
+  root.append(head, layerBar, main);
   target.replaceChildren(root);
 
   let destroyed = false;
@@ -410,7 +508,46 @@ export async function renderGcode(buffer, target, type, context = {}) {
     dpr: 1,
     showRapids: true,
     view: 'top',
+    layerFilter: null,
     hover: null,
+  };
+
+  const buildLegend = () => {
+    if (!viewport.result) {
+      return;
+    }
+    const result = viewport.result;
+    legend.replaceChildren();
+    const rapidItem = document.createElement('span');
+    rapidItem.className = 'ncgc-swatch';
+    rapidItem.innerHTML = `<i style="background:${RAPID_COLOR}"></i>rapid`;
+    legend.appendChild(rapidItem);
+
+    if (viewport.view === 'iso') {
+      const item = document.createElement('span');
+      item.className = 'ncgc-swatch';
+      item.innerHTML = '<i style="width:64px;background:linear-gradient(90deg,hsl(210 85% 62%),hsl(20 85% 62%))"></i>'
+        + `Z ${result.bounds.minZ.toFixed(1)}–${result.bounds.maxZ.toFixed(1)} mm`;
+      legend.appendChild(item);
+    } else {
+      for (const tool of result.tools) {
+        const item = document.createElement('span');
+        item.className = 'ncgc-swatch';
+        const swatch = document.createElement('i');
+        swatch.style.background = toolColor(tool, result.tools);
+        const label = document.createElement('span');
+        label.textContent = result.tools.length <= 1 ? 'cut' : `T${tool}`;
+        item.append(swatch, label);
+        legend.appendChild(item);
+      }
+    }
+
+    if (result.stats.truncated) {
+      const note = document.createElement('span');
+      note.textContent = 'preview truncated';
+      note.style.color = '#ffb4b4';
+      legend.appendChild(note);
+    }
   };
 
   const resize = () => {
@@ -469,31 +606,35 @@ export async function renderGcode(buffer, target, type, context = {}) {
 
     viewport.result = result;
     const { minX, minY, maxX, maxY } = result.bounds;
-    meta.textContent = `${result.segments.length.toLocaleString('en-US')} segments · ${result.stats.arcs} arcs · ${(maxX - minX).toFixed(1)} × ${(maxY - minY).toFixed(1)} mm · parsed in ${elapsed.toFixed(0)} ms`;
+    meta.textContent = `${result.segments.length.toLocaleString('en-US')} segments · ${result.stats.arcs} arcs · ${(maxX - minX).toFixed(1)} × ${(maxY - minY).toFixed(1)} mm · ${result.layers} layers · parsed in ${elapsed.toFixed(0)} ms`;
     meta.title = `Z ${result.bounds.minZ.toFixed(2)}–${result.bounds.maxZ.toFixed(2)} mm · ${result.stats.lines.toLocaleString('en-US')} lines`;
 
-    legend.replaceChildren();
-    const rapidItem = document.createElement('span');
-    rapidItem.className = 'ncgc-swatch';
-    rapidItem.innerHTML = `<i style="background:${RAPID_COLOR}"></i>rapid`;
-    legend.appendChild(rapidItem);
-    for (const tool of result.tools) {
-      const item = document.createElement('span');
-      item.className = 'ncgc-swatch';
-      const swatch = document.createElement('i');
-      swatch.style.background = toolColor(tool, result.tools);
-      const label = document.createElement('span');
-      label.textContent = result.tools.length <= 1 ? 'cut' : `T${tool}`;
-      item.append(swatch, label);
-      legend.appendChild(item);
+    buildLegend();
+
+    if (result.layers > 1) {
+      layerBar.hidden = false;
+      layerRange.max = String(result.layers - 1);
+      layerRange.value = '0';
+      layerLabel.textContent = `All ${result.layers} layers`;
     }
 
-    if (result.stats.truncated) {
-      const note = document.createElement('span');
-      note.textContent = 'preview truncated';
-      note.style.color = '#ffb4b4';
-      legend.appendChild(note);
-    }
+    const applyLayerFilter = () => {
+      if (layerToggle.checked) {
+        viewport.layerFilter = null;
+        layerRange.disabled = true;
+        layerLabel.textContent = `All ${result.layers} layers`;
+      } else {
+        viewport.layerFilter = Number(layerRange.value);
+        layerRange.disabled = false;
+        layerLabel.textContent = `Layer ${viewport.layerFilter + 1} / ${result.layers}`;
+      }
+      fitView(viewport);
+    };
+    layerToggle.addEventListener('change', applyLayerFilter);
+    layerRange.addEventListener('input', () => {
+      layerToggle.checked = false;
+      applyLayerFilter();
+    });
 
     overlay.remove();
     resize();
@@ -508,6 +649,7 @@ export async function renderGcode(buffer, target, type, context = {}) {
       viewButton.textContent = viewport.view === 'iso' ? 'Top' : '3D';
       viewButton.setAttribute('aria-pressed', String(viewport.view === 'iso'));
       readout.textContent = viewport.view === 'iso' ? '3D isometric' : '';
+      buildLegend();
       fitView(viewport);
     });
     rapidsButton.addEventListener('click', () => {
