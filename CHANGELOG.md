@@ -7,9 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.10] - 2026-12-21
+
 ### Changed
 
-- Updated Flyfish core, web-full, RTF capability, and specialist renderers from 3.2.2 to 3.4.2 (updating bundled `@flyfish-dev/cad-viewer` from 0.8.3 to 0.8.5).
+- Updated Flyfish core, web-full, RTF capability, and specialist renderers from 3.2.2 to 3.4.2 (updating bundled `@flyfish-dev/cad-viewer` from 0.8.3 to 0.8.5), and refreshed compatible transitive dependencies and Playground samples to Flyfish 3.4.2.
+- Updated Vite to 8.4.4 and the DOMPurify and minimatch overrides to 3.5.2 and 11.0.19.
 - Updated the bundled CAD runtime path to `wasm/cad/0.8.5/` and the binary-PPT asset paths to Flyfish 3.4's `vendor/ppt/dist/` layout (`pptjs.mjs` and `pptjs.worker.js`).
 - Integrated Flyfish 3.4's native Gerber, Excellon, and G-code EDA formats into the generated format settings and Nextcloud MIME inventory, bringing the enabled extension count from 274 to 305.
 
