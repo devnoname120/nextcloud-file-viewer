@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Updated Flyfish core, web-full, RTF capability, and specialist renderers from 3.2.2 to 3.4.2 (updating bundled `@flyfish-dev/cad-viewer` from 0.8.3 to 0.8.5).
+- Updated the bundled CAD runtime path to `wasm/cad/0.8.5/` and the binary-PPT asset paths to Flyfish 3.4's `vendor/ppt/dist/` layout (`pptjs.mjs` and `pptjs.worker.js`).
+- Integrated Flyfish 3.4's native Gerber, Excellon, and G-code EDA formats into the generated format settings and Nextcloud MIME inventory, bringing the enabled extension count from 274 to 305.
+
+### Fixed
+
+- Fixed garbled CJK text in DXF previews when R2007+ files declare a legacy `$DWGCODEPAGE` header while storing UTF-8 text (via `@flyfish-dev/cad-viewer` 0.8.4+).
+- Fixed the missing DXF layer table and ignored layer visibility for turned-off layers (via `@flyfish-dev/cad-viewer` 0.8.4+).
+
 ## [0.5.9] - 2026-10-20
 
 ### Changed

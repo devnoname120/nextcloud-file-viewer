@@ -582,6 +582,223 @@ export const SUPPORTED_FORMATS = Object.freeze([
     "extension": "oasis"
   },
   {
+    "id": "format:gbr",
+    "label": "GBR",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "gbr"
+  },
+  {
+    "id": "format:ger",
+    "label": "GER",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "ger"
+  },
+  {
+    "id": "format:gerber",
+    "label": "GERBER",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "gerber"
+  },
+  {
+    "id": "format:gtl",
+    "label": "GTL",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "gtl"
+  },
+  {
+    "id": "format:gbl",
+    "label": "GBL",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "gbl"
+  },
+  {
+    "id": "format:gts",
+    "label": "GTS",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "gts"
+  },
+  {
+    "id": "format:gbs",
+    "label": "GBS",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "gbs"
+  },
+  {
+    "id": "format:gto",
+    "label": "GTO",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "gto"
+  },
+  {
+    "id": "format:gbo",
+    "label": "GBO",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "gbo"
+  },
+  {
+    "id": "format:gtp",
+    "label": "GTP",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "gtp"
+  },
+  {
+    "id": "format:gbp",
+    "label": "GBP",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "gbp"
+  },
+  {
+    "id": "format:gm1",
+    "label": "GM1",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "gm1"
+  },
+  {
+    "id": "format:gml",
+    "label": "GML",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "gml"
+  },
+  {
+    "id": "format:gko",
+    "label": "GKO",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "gko"
+  },
+  {
+    "id": "format:gta",
+    "label": "GTA",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "gta"
+  },
+  {
+    "id": "format:gba",
+    "label": "GBA",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "gba"
+  },
+  {
+    "id": "format:gdl",
+    "label": "GDL",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "gdl"
+  },
+  {
+    "id": "format:gdd",
+    "label": "GDD",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "gdd"
+  },
+  {
+    "id": "format:drl",
+    "label": "DRL",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "drl"
+  },
+  {
+    "id": "format:xln",
+    "label": "XLN",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "xln"
+  },
+  {
+    "id": "format:exc",
+    "label": "EXC",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "exc"
+  },
+  {
+    "id": "format:ncd",
+    "label": "NCD",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "ncd"
+  },
+  {
+    "id": "format:xnc",
+    "label": "XNC",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "xnc"
+  },
+  {
+    "id": "format:excellon",
+    "label": "EXCELLON",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "excellon"
+  },
+  {
+    "id": "format:gcode",
+    "label": "GCODE",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "gcode"
+  },
+  {
+    "id": "format:nc",
+    "label": "NC",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "nc"
+  },
+  {
+    "id": "format:ngc",
+    "label": "NGC",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "ngc"
+  },
+  {
+    "id": "format:tap",
+    "label": "TAP",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "tap"
+  },
+  {
+    "id": "format:cnc",
+    "label": "CNC",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "cnc"
+  },
+  {
+    "id": "format:gco",
+    "label": "GCO",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "gco"
+  },
+  {
+    "id": "format:ncl",
+    "label": "NCL",
+    "category": "eda",
+    "categoryLabel": "EDA",
+    "extension": "ncl"
+  },
+  {
     "id": "format:dxf",
     "label": "DXF",
     "category": "cad",
@@ -1958,6 +2175,7 @@ export const SUPPORTED_EXTENSIONS = Object.freeze([
   "class",
   "cms",
   "cmsc",
+  "cnc",
   "cpio",
   "cpp",
   "cs",
@@ -1979,6 +2197,7 @@ export const SUPPORTED_EXTENSIONS = Object.freeze([
   "dotx",
   "dra",
   "drawio",
+  "drl",
   "dwf",
   "dwfx",
   "dwg",
@@ -1989,22 +2208,44 @@ export const SUPPORTED_EXTENSIONS = Object.freeze([
   "eps",
   "epub",
   "ers",
+  "exc",
   "excalidraw",
+  "excellon",
   "exe",
   "fb2",
   "fbx",
   "fla",
   "flac",
   "fods",
+  "gba",
+  "gbl",
+  "gbo",
+  "gbp",
+  "gbr",
+  "gbs",
+  "gco",
+  "gcode",
+  "gdd",
+  "gdl",
   "gds",
   "geojson",
+  "ger",
+  "gerber",
   "gif",
+  "gko",
   "glb",
   "gltf",
+  "gm1",
+  "gml",
   "go",
   "gpg",
   "gpx",
   "grd",
+  "gta",
+  "gtl",
+  "gto",
+  "gtp",
+  "gts",
   "gv",
   "gz",
   "gzip",
@@ -2067,6 +2308,10 @@ export const SUPPORTED_EXTENSIONS = Object.freeze([
   "mp4",
   "mpeg",
   "msg",
+  "nc",
+  "ncd",
+  "ncl",
+  "ngc",
   "numbers",
   "oas",
   "oasis",
@@ -2129,6 +2374,7 @@ export const SUPPORTED_EXTENSIONS = Object.freeze([
   "stp",
   "svg",
   "swift",
+  "tap",
   "tar",
   "tbz",
   "tbz2",
@@ -2178,6 +2424,7 @@ export const SUPPORTED_EXTENSIONS = Object.freeze([
   "xfl",
   "xla",
   "xlam",
+  "xln",
   "xls",
   "xlsb",
   "xlsm",
@@ -2187,6 +2434,7 @@ export const SUPPORTED_EXTENSIONS = Object.freeze([
   "xltx",
   "xmind",
   "xml",
+  "xnc",
   "xps",
   "xyz",
   "xz",
