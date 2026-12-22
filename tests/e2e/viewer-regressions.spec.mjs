@@ -1,13 +1,16 @@
 import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  createMinimalBinaryDocBuffer, createMinimalEpubBuffer, createMinimalPptxBuffer, createZipBuffer,
+  createMinimalBinaryDocBuffer, createMinimalEpubBuffer, createMinimalPptxBuffer,
+  createMinimalXlsxBuffer, createZipBuffer,
   mountViewerComponent, mountSandboxedFrame, loadFileIntoSandbox,
   startStaticServer, waitForDeepText, waitForNextWorkerInfo,
 } from './helpers.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const sampleBinaryPptPath = path.join(root, 'tests/e2e/fixtures/SampleShow.ppt');
 let server;
 test.beforeAll(async () => { server = await startStaticServer(root); });
 test.afterAll(async () => { await server?.close(); });
@@ -115,4 +118,160 @@ test('PowerPoint opened inside an archive renders using an opaque sandbox-local 
     try { new Worker('https://example.invalid/unprepared.js'); return 'accepted'; }
     catch (error) { return error.message; }
   })).toContain('Parser worker was not prepared inside the sandbox');
+});
+
+async function assertRenderedBinaryPpt(frame, expectedSlideCount = 2) {
+  const shell = frame.locator('.ppt-binary-shell');
+  await expect(shell).toBeVisible({ timeout: 15000 });
+  await expect(shell).toHaveAttribute('data-ppt-runtime-mode', 'direct');
+  await expect(frame.locator('.ppt-binary-error')).toBeHidden();
+  await expect(frame.locator('#error')).not.toHaveAttribute('data-visible', 'true');
+  const canvases = frame.locator('.ppt-binary-page canvas');
+  await expect(canvases).toHaveCount(expectedSlideCount);
+  await expect.poll(async () => frame.evaluate(() => {
+    const canvas = document.querySelector('.ppt-binary-page canvas');
+    if (!canvas || canvas.dataset.renderState !== 'rendered' || canvas.width <= 1 || canvas.height <= 1) {
+      return { rendered: false, nonWhitePixels: 0 };
+    }
+    const ctx = canvas.getContext('2d');
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let nonWhitePixels = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] < 250 || pixels[i + 1] < 250 || pixels[i + 2] < 250 || pixels[i + 3] < 250) {
+        nonWhitePixels += 1;
+      }
+    }
+    return { rendered: true, nonWhitePixels };
+  }), { timeout: 15000 }).toMatchObject({ rendered: true });
+  const pixelStats = await frame.evaluate(() => {
+    const canvas = document.querySelector('.ppt-binary-page canvas');
+    const ctx = canvas.getContext('2d');
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let nonWhitePixels = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] < 250 || pixels[i + 1] < 250 || pixels[i + 2] < 250 || pixels[i + 3] < 250) {
+        nonWhitePixels += 1;
+      }
+    }
+    return { width: canvas.width, height: canvas.height, nonWhitePixels };
+  });
+  expect(pixelStats.width).toBeGreaterThan(1);
+  expect(pixelStats.height).toBeGreaterThan(1);
+  expect(pixelStats.nonWhitePixels).toBeGreaterThan(0);
+}
+
+for (const extension of ['ppt', 'pot']) {
+  for (const archived of [false, true]) {
+    test(`legacy binary PowerPoint .${extension}${archived ? ' inside a ZIP' : ''} renders directly without parser worker errors`, async ({ page }) => {
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      page.on('console', msg => {
+        if (msg.type() === 'error') {
+          errors.push(msg.text());
+        }
+      });
+
+      const channel = `binary-ppt-${extension}-${archived}-${Date.now()}`;
+      const pptBytes = await readFile(sampleBinaryPptPath);
+      expect(pptBytes.subarray(0, 8).toString('hex')).toBe('d0cf11e0a1b11ae1');
+
+      const frame = await mountSandboxedFrame(page, server, channel);
+      const filename = `sample.${extension}`;
+      await loadFileIntoSandbox(page, channel, {
+        filename: archived ? 'legacy-ppt.zip' : filename,
+        mime: archived ? 'application/zip' : 'application/vnd.ms-powerpoint',
+        bytes: archived ? createZipBuffer([[filename, pptBytes]]) : pptBytes,
+      });
+      if (archived) {
+        await frame.locator('button.archive-entry').filter({ hasText: filename }).click();
+      }
+
+      await assertRenderedBinaryPpt(frame, 2);
+      expect(errors.filter(text => text.includes('Parser worker was not prepared'))).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+  }
+}
+
+test('legacy Office .ppt, .doc, and .xls inside one ZIP all render', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const channel = `legacy-office-zip-${Date.now()}`;
+  const pptBytes = await readFile(sampleBinaryPptPath);
+  const docText = 'Legacy Word inside mixed ZIP regression';
+  const xlsText = 'Legacy Excel Sheet Value';
+  const docBytes = createMinimalBinaryDocBuffer(docText);
+  const xlsBytes = createMinimalXlsxBuffer(xlsText);
+
+  const frame = await mountSandboxedFrame(page, server, channel);
+  await loadFileIntoSandbox(page, channel, {
+    filename: 'mixed-office.zip',
+    mime: 'application/zip',
+    bytes: createZipBuffer([
+      ['slides.ppt', pptBytes],
+      ['document.doc', docBytes],
+      ['workbook.xls', xlsBytes],
+    ]),
+  });
+
+  await frame.locator('button.archive-entry').filter({ hasText: 'slides.ppt' }).click();
+  await assertRenderedBinaryPpt(frame, 2);
+
+  await frame.locator('button.archive-entry').filter({ hasText: 'document.doc' }).click();
+  await waitForDeepText(frame, docText, 10000);
+  await expect(frame.locator('.msdoc-zoom-viewer')).toBeVisible();
+
+  await frame.locator('button.archive-entry').filter({ hasText: 'workbook.xls' }).click();
+  await expect(frame.locator('.excel-wrapper canvas, .e-virt-table-canvas').first()).toBeVisible({ timeout: 15000 });
+  await expect(frame.locator('#error')).not.toHaveAttribute('data-visible', 'true');
+  expect(errors).toEqual([]);
+});
+
+test('non-PPT and specialist RTF loads followed by legacy .ppt in the same viewer still use direct mode without leaking options', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const channel = `multi-load-ppt-${Date.now()}`;
+  const pptBytes = await readFile(sampleBinaryPptPath);
+  const frame = await mountSandboxedFrame(page, server, channel);
+
+  // First load a plain text document.
+  await loadFileIntoSandbox(page, channel, {
+    filename: 'notes.txt',
+    mime: 'text/plain',
+    bytes: Buffer.from('Plain text before legacy PPT', 'utf8'),
+  });
+  await waitForDeepText(frame, 'Plain text before legacy PPT', 10000);
+
+  // Next load a specialist RTF document (sets rendererMode: 'replace' and renderers: [rtfRenderer]).
+  const rtfBytes = Buffer.from('{\\rtf1\\ansi{\\fonttbl\\f0 Helvetica;}\\f0 Specialist RTF before PPT\\par}', 'utf8');
+  await loadFileIntoSandbox(page, channel, {
+    filename: 'note.rtf',
+    mime: 'application/rtf',
+    bytes: rtfBytes,
+  });
+  await waitForDeepText(frame, 'Specialist RTF before PPT', 15000);
+
+  // Then load legacy .ppt in the exact same viewer instance.
+  await loadFileIntoSandbox(page, channel, {
+    filename: 'sample.ppt',
+    mime: 'application/vnd.ms-powerpoint',
+    bytes: pptBytes,
+  });
+  await assertRenderedBinaryPpt(frame, 2);
+
+  // Ensure specialist renderer override and presentation worker options did not leak.
+  const effectiveOptions = await frame.evaluate(() => {
+    const viewer = document.getElementById('viewer');
+    return {
+      pptWorker: viewer.options?.presentation?.pptWorker,
+      hasRenderers: Array.isArray(viewer.options?.renderers) && viewer.options.renderers.length > 0,
+      hasGeo: viewer.options?.geo !== undefined,
+    };
+  });
+  expect(effectiveOptions).toEqual({
+    pptWorker: false,
+    hasRenderers: false,
+    hasGeo: false,
+  });
+  expect(errors).toEqual([]);
 });

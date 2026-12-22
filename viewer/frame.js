@@ -259,6 +259,9 @@
       presentation: {
         pptModuleUrl: resolveAssetUrl('vendor/ppt/dist/pptjs.mjs'),
         pptWorkerUrl: resolveAssetUrl('vendor/ppt/dist/pptjs.worker.js'),
+        // Use the engine's supported direct parsing path inside the opaque
+        // sandbox frame instead of spawning the unprepared pptjs.worker.js.
+        pptWorker: false,
         workerUrl: resolveAssetUrl('vendor/pptx/pptx.worker.js'),
         workerType: 'module',
       },
@@ -297,13 +300,16 @@
       },
     };
 
-    if (geo && typeof geo === 'object') {
-      options.geo = geo;
-    }
+    // Explicitly clear per-file overrides so FileViewerElement.load()'s
+    // shallow option merge does not retain geo/specialist settings across loads.
+    options.geo = geo && typeof geo === 'object' ? geo : undefined;
 
     if (specialistRenderer) {
       options.rendererMode = specialistRendererMode === 'replace' ? 'replace' : 'extend';
       options.renderers = [specialistRenderer];
+    } else {
+      options.rendererMode = undefined;
+      options.renderers = undefined;
     }
 
     return options;
@@ -708,17 +714,28 @@
       return;
     }
 
-    viewer.source = {
-      file: file,
-      filename: filename,
-      type: extension,
-      size: size,
-      options: createViewerOptions(
-        data.geo,
-        specialistRenderer,
-        extension === 'rtf' ? 'replace' : 'extend'
-      ),
-    };
+    // Use load() instead of the source setter: in @file-viewer/web-full 3.4.2,
+    // setting viewer.source triggers update() with no arguments, which expands
+    // defaults via withFullMountOptions({}) and shallow-overwrites nested
+    // options (dropping presentation.pptWorker: false and rendererMode).
+    try {
+      await viewer.load({
+        file: file,
+        filename: filename,
+        type: extension,
+        size: size,
+        options: createViewerOptions(
+          data.geo,
+          specialistRenderer,
+          extension === 'rtf' ? 'replace' : 'extend'
+        ),
+      });
+    } catch (reason) {
+      if (currentLoad !== loadSequence) {
+        return;
+      }
+      throw reason;
+    }
   }
 
   if (!channel) {
