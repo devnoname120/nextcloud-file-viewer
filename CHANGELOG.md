@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Restored legacy binary PowerPoint (`.ppt`/`.pot`) previews in the sandboxed viewer. The wrapper now uses the engine's direct parsing path and loads per-file viewer options through `viewer.load()`, avoiding Flyfish 3.4.2's default-options overwrite of `source.options`.
+
 ## [0.5.10] - 2026-12-21
 
 ### Changed
